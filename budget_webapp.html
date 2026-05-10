@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบบริหารงบประมาณโรงเรียนมัธยม</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f5f5f3;color:#1a1a18;font-size:14px}
+:root{
+  --blue:#185FA5;--blue-light:#E6F1FB;--blue-mid:#378ADD;--navy:#042C53;
+  --red:#A32D2D;--red-light:#FCEBEB;--green:#3B6D11;--green-light:#EAF3DE;
+  --amber:#BA7517;--amber-light:#FAEEDA;--border:#e5e3dc;--bg:#fff;
+  --bg2:#f5f5f3;--text:#1a1a18;--text2:#6b6b67;--radius:8px;--radius-lg:12px
+}
+
+/* ── Layout ── */
+.app{max-width:1100px;margin:0 auto;background:#fff;min-height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--border);background:#fff;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:40}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.topbar-title{font-size:16px;font-weight:600}
+.topbar-sub{font-size:12px;color:var(--text2);margin-top:2px}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#ccc;flex-shrink:0;transition:background .3s}
+.sync-dot.ok{background:#3B6D11}.sync-dot.syncing{background:#EF9F27;animation:pulse 1s infinite}
+.sync-dot.error{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.sync-label{font-size:11px;color:var(--text2)}
+
+.nav{display:flex;gap:2px;padding:10px 24px 0;border-bottom:1px solid var(--border);background:#fff;overflow-x:auto;position:sticky;top:57px;z-index:39}
+.nav-btn{padding:8px 16px;font-size:13px;border:none;background:transparent;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
+.nav-btn.active{color:var(--blue);border-bottom-color:var(--blue);font-weight:600}
+.nav-btn:hover:not(.active){color:var(--text);background:var(--bg2)}
+
+.content{padding:24px}
+.section{display:none}.section.active{display:block}
+
+/* ── Config Banner ── */
+.config-banner{background:var(--amber-light);border:1px solid #FAC775;border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:20px;display:flex;align-items:flex-start;gap:12px}
+.config-banner i{font-size:22px;color:var(--amber);flex-shrink:0;margin-top:1px}
+.config-banner-title{font-weight:600;font-size:14px;color:#633806;margin-bottom:4px}
+.config-banner-body{font-size:13px;color:#633806;line-height:1.6}
+.config-banner input{margin-top:8px;padding:7px 10px;border:1px solid #FAC775;border-radius:var(--radius);font-size:13px;width:min(400px,100%);background:#fff}
+
+/* ── Cards / Stats ── */
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.card-full{flex:1 1 100%}.card-half{flex:1 1 calc(50% - 6px);min-width:260px}
+.stat-card{background:var(--bg2);border-radius:var(--radius);padding:14px;flex:1 1 calc(25% - 9px);min-width:130px}
+.stat-label{font-size:12px;color:var(--text2);margin-bottom:6px}
+.stat-value{font-size:22px;font-weight:600}
+.stat-value.danger{color:var(--red)}.stat-value.success{color:var(--green)}.stat-value.warn{color:var(--amber)}
+
+/* ── Form ── */
+.section-title{font-size:14px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.section-title-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.section-title-row .section-title{margin-bottom:0}
+label{font-size:13px;color:var(--text2);display:block;margin-bottom:4px}
+input,select,textarea{width:100%;font-size:13px;padding:8px 10px;border:1px solid #ddd;border-radius:var(--radius);background:#fff;color:var(--text);outline:none}
+input:focus,select:focus{border-color:var(--blue-mid)}
+.form-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.form-group{flex:1;min-width:130px}
+
+/* ── Buttons ── */
+.btn{padding:8px 14px;font-size:13px;border:1px solid #ddd;border-radius:var(--radius);cursor:pointer;background:#fff;color:var(--text);display:inline-flex;align-items:center;gap:5px;font-weight:500;transition:all .15s}
+.btn:hover{background:var(--bg2)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:var(--blue);color:#fff;border-color:var(--blue)}.btn-primary:hover:not(:disabled){background:var(--navy)}
+.btn-danger{background:var(--red-light);color:var(--red);border-color:#F7C1C1}
+.btn-success{background:var(--green-light);color:var(--green);border-color:#C0DD97}.btn-success:hover{background:#b2d48a}
+.btn-sm{padding:4px 10px;font-size:12px}
+.btn-refresh{padding:6px 10px;font-size:13px;border:1px solid #ddd;border-radius:var(--radius);cursor:pointer;background:#fff;display:inline-flex;align-items:center;gap:4px;color:var(--text2);transition:all .15s}
+.btn-refresh:hover{background:var(--bg2);color:var(--text)}
+
+/* ── Download Dropdown ── */
+.dl-dropdown{position:relative;display:inline-block}
+.dl-btn{padding:8px 14px;font-size:13px;border:1px solid #C0DD97;border-radius:var(--radius);cursor:pointer;background:var(--green-light);color:var(--green);display:inline-flex;align-items:center;gap:6px;font-weight:600;transition:all .15s}
+.dl-btn:hover{background:#b2d48a}
+.dl-menu{display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);min-width:230px;z-index:50;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.1)}
+.dl-menu.open{display:block}
+.dl-item{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;font-size:13px;color:var(--text);border-bottom:1px solid #f0ede6;transition:background .1s}
+.dl-item:last-child{border-bottom:none}.dl-item:hover{background:var(--bg2)}
+.dl-item i{font-size:18px;color:var(--green);flex-shrink:0}
+.dl-item-label{font-weight:600;font-size:13px}.dl-item-sub{font-size:11px;color:var(--text2);margin-top:1px}
+.dl-divider{height:1px;background:var(--border)}
+.dl-item.all-sheet{background:var(--blue-light)}.dl-item.all-sheet i{color:var(--blue)}.dl-item.all-sheet .dl-item-label{color:var(--blue)}
+
+/* ── Table ── */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:9px 10px;background:var(--bg2);color:var(--text2);font-weight:600;border-bottom:1px solid var(--border)}
+td{padding:9px 10px;border-bottom:1px solid #f0ede6;color:var(--text)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafaf8}
+
+/* ── Badges ── */
+.badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600}
+.badge-green{background:var(--green-light);color:#27500A}
+.badge-amber{background:var(--amber-light);color:#633806}
+.badge-red{background:var(--red-light);color:var(--red)}
+.badge-gray{background:var(--bg2);color:var(--text2)}
+.badge-blue{background:var(--blue-light);color:#0C447C}
+
+/* ── Modal ── */
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:var(--radius-lg);padding:24px;width:min(500px,94vw);border:1px solid var(--border);box-shadow:0 8px 32px rgba(0,0,0,.14);max-height:90vh;overflow-y:auto}
+.modal-title{font-size:15px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:24px;right:24px;padding:12px 18px;border-radius:var(--radius-lg);font-size:13px;font-weight:500;display:flex;align-items:center;gap:8px;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,.15);transform:translateY(80px);opacity:0;transition:all .3s}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.success{background:var(--green-light);color:var(--green);border:1px solid #C0DD97}
+.toast.error{background:var(--red-light);color:var(--red);border:1px solid #F7C1C1}
+.toast.info{background:var(--blue-light);color:var(--blue);border:1px solid #B5D4F4}
+
+/* ── Loading overlay ── */
+.loading-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(255,255,255,.8);z-index:150;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.loading-overlay.show{display:flex}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Misc ── */
+.divider{height:1px;background:var(--border);margin:14px 0}
+.empty-state{text-align:center;padding:40px;color:var(--text2);font-size:13px}
+.approval-step{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f0ede6}
+.approval-step:last-child{border-bottom:none}
+.step-circle{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;background:var(--bg2);color:var(--text2)}
+.sheet-link{display:inline-flex;align-items:center;gap:5px;color:var(--blue);font-size:13px;text-decoration:none;padding:6px 12px;border:1px solid var(--blue-light);border-radius:var(--radius);background:var(--blue-light)}
+.sheet-link:hover{background:#cce0f4}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="sync-dot" id="sync-dot"></div>
+      <div>
+        <div class="topbar-title"><i class="ti ti-school" style="margin-right:6px"></i>ระบบบริหารงบประมาณโรงเรียนมัธยม</div>
+        <div class="topbar-sub" id="sync-label">กำลังเชื่อมต่อ...</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <button class="btn-refresh" onclick="loadAll()" title="โหลดข้อมูลใหม่"><i class="ti ti-refresh"></i>รีเฟรช</button>
+      <button class="btn btn-success" onclick="showTab('export',document.getElementById('nav-export'))"><i class="ti ti-file-spreadsheet"></i>Export Excel</button>
+      <button class="btn btn-sm" onclick="openDeptModal()"><i class="ti ti-settings"></i>จัดการฝ่าย</button>
+    </div>
+  </div>
+
+  <!-- Nav -->
+  <nav class="nav">
+    <button class="nav-btn active" onclick="showTab('plan',this)"><i class="ti ti-clipboard-list"></i>แผนงบประมาณ</button>
+    <button class="nav-btn" onclick="showTab('cut',this)"><i class="ti ti-cut"></i>ตัด/ปรับลดงบ</button>
+    <button class="nav-btn" onclick="showTab('approve',this)"><i class="ti ti-check"></i>อนุมัติ</button>
+    <button class="nav-btn" onclick="showTab('report',this)"><i class="ti ti-chart-bar"></i>รายงาน</button>
+    <button class="nav-btn" id="nav-export" onclick="showTab('export',this)"><i class="ti ti-file-spreadsheet"></i>Export Excel</button>
+  </nav>
+
+  <div class="content">
+
+    <!-- Config Banner (แสดงตอนยังไม่ตั้งค่า API URL) -->
+    <div class="config-banner" id="config-banner">
+      <i class="ti ti-alert-circle"></i>
+      <div>
+        <div class="config-banner-title">ตั้งค่า API URL ก่อนใช้งาน</div>
+        <div class="config-banner-body">
+          วาง <strong>Web App URL</strong> จาก Google Apps Script ที่นี่ แล้วกด "บันทึก" เพื่อเชื่อมต่อฐานข้อมูล<br>
+          <small>(ดูคู่มือการ Deploy ในไฟล์ README.md)</small>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <input id="api-url-input" placeholder="https://script.google.com/macros/s/XXXXXXX/exec" style="flex:1;min-width:260px">
+          <button class="btn btn-primary" onclick="saveApiUrl()"><i class="ti ti-check"></i>บันทึกและเชื่อมต่อ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- แผนงบประมาณ -->
+    <div id="tab-plan" class="section active">
+      <div class="row">
+        <div class="stat-card"><div class="stat-label">งบประมาณรวม (บาท)</div><div class="stat-value" id="s-total">0</div></div>
+        <div class="stat-card"><div class="stat-label">จัดสรรแล้ว (บาท)</div><div class="stat-value success" id="s-alloc">0</div></div>
+        <div class="stat-card"><div class="stat-label">ตัดงบแล้ว (บาท)</div><div class="stat-value danger" id="s-cut">0</div></div>
+        <div class="stat-card"><div class="stat-label">คงเหลือ (บาท)</div><div class="stat-value warn" id="s-remain">0</div></div>
+      </div>
+      <div class="card card-full">
+        <div class="section-title"><i class="ti ti-plus"></i>เพิ่มรายการแผนงบประมาณ</div>
+        <div class="form-row">
+          <div class="form-group"><label>ฝ่าย/กลุ่มบริหาร</label><select id="p-dept"></select></div>
+          <div class="form-group"><label>โครงการ/รายการ</label><input id="p-name" placeholder="ชื่อโครงการหรือรายการ"></div>
+          <div class="form-group"><label>ประเภท</label>
+            <select id="p-type"><option>งบดำเนินการ</option><option>งบพัฒนา</option><option>งบวัสดุ</option><option>งบบุคลากร</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>งบที่ขอ (บาท)</label><input id="p-amount" type="number" placeholder="0" min="0"></div>
+          <div class="form-group"><label>งบประมาณรวมทั้งหมด (บาท)</label><input id="p-total" type="number" placeholder="(อัพเดตยอดรวม)"></div>
+          <div class="form-group" style="display:flex;align-items:flex-end">
+            <button class="btn btn-primary" id="btn-add-plan" onclick="addPlan()" style="width:100%"><i class="ti ti-plus"></i>เพิ่มรายการ</button>
+          </div>
+        </div>
+      </div>
+      <div class="card card-full">
+        <div class="section-title-row">
+          <div class="section-title"><i class="ti ti-list"></i>รายการแผนงบประมาณ</div>
+          <span id="plan-count" style="font-size:12px;color:var(--text2)"></span>
+        </div>
+        <div style="overflow-x:auto"><table><thead><tr><th>ฝ่าย/กลุ่ม</th><th>โครงการ/รายการ</th><th>ประเภท</th><th>งบที่ขอ</th><th>งบปัจจุบัน</th><th>สถานะ</th><th>วันที่</th><th></th></tr></thead><tbody id="plan-table"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- ตัดงบ -->
+    <div id="tab-cut" class="section">
+      <div class="card card-full" style="margin-bottom:16px">
+        <div class="section-title"><i class="ti ti-cut"></i>บันทึกการตัด/ปรับลดงบ</div>
+        <div class="form-row">
+          <div class="form-group"><label>เลือกรายการ</label><select id="c-item" onchange="updateCutOriginal()"></select></div>
+          <div class="form-group"><label>งบเดิม (บาท)</label><input id="c-original" type="number" readonly style="background:var(--bg2)"></div>
+          <div class="form-group"><label>งบหลังตัด (บาท)</label><input id="c-new" type="number" placeholder="0"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="flex:2"><label>เหตุผล</label><input id="c-reason" placeholder="ระบุเหตุผล..."></div>
+          <div class="form-group" style="display:flex;align-items:flex-end">
+            <button class="btn btn-danger" id="btn-cut" onclick="doCut()" style="width:100%"><i class="ti ti-cut"></i>บันทึกการตัดงบ</button>
+          </div>
+        </div>
+      </div>
+      <div class="card card-full">
+        <div class="section-title"><i class="ti ti-history"></i>ประวัติการตัดงบ</div>
+        <div style="overflow-x:auto"><table><thead><tr><th>วันที่</th><th>ฝ่าย</th><th>รายการ</th><th>งบเดิม</th><th>งบหลังตัด</th><th>ลด</th><th>เหตุผล</th><th>สถานะ</th></tr></thead><tbody id="cut-table"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- อนุมัติ -->
+    <div id="tab-approve" class="section">
+      <div class="row">
+        <div class="card card-half">
+          <div class="section-title"><i class="ti ti-sitemap"></i>ขั้นตอนการอนุมัติ</div>
+          <div id="approval-flow"></div>
+        </div>
+        <div class="card card-half">
+          <div class="section-title"><i class="ti ti-inbox"></i>รอดำเนินการ</div>
+          <div id="pending-list"></div>
+        </div>
+      </div>
+      <div class="card card-full">
+        <div class="section-title"><i class="ti ti-checks"></i>ประวัติการอนุมัติ</div>
+        <div style="overflow-x:auto"><table><thead><tr><th>วันที่</th><th>รายการ</th><th>ระดับ</th><th>ผู้อนุมัติ</th><th>ผล</th><th>หมายเหตุ</th></tr></thead><tbody id="approve-table"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- รายงาน -->
+    <div id="tab-report" class="section">
+      <div class="row" id="report-stats"></div>
+      <div class="card card-full">
+        <div class="section-title"><i class="ti ti-chart-bar"></i>สรุปงบประมาณตามฝ่าย/กลุ่ม</div>
+        <div id="dept-chart"></div>
+      </div>
+      <div class="card card-full">
+        <div class="section-title-row">
+          <div class="section-title"><i class="ti ti-table"></i>รายงานสรุปรายการ</div>
+          <div class="dl-dropdown" id="dl-dropdown">
+            <button class="dl-btn" onclick="toggleDlMenu()"><i class="ti ti-download"></i>ดาวน์โหลด Excel<i class="ti ti-chevron-down" style="font-size:12px"></i></button>
+            <div class="dl-menu" id="dl-menu">
+              <div class="dl-item" onclick="exportPlan();closeDlMenu()"><i class="ti ti-clipboard-list"></i><div><div class="dl-item-label">แผนงบประมาณ</div><div class="dl-item-sub">ทุกรายการพร้อมสถานะ</div></div></div>
+              <div class="dl-item" onclick="exportCuts();closeDlMenu()"><i class="ti ti-cut"></i><div><div class="dl-item-label">ประวัติตัดงบ</div><div class="dl-item-sub">รายละเอียดการตัด/ปรับ</div></div></div>
+              <div class="dl-item" onclick="exportApprovals();closeDlMenu()"><i class="ti ti-check"></i><div><div class="dl-item-label">ประวัติอนุมัติ</div><div class="dl-item-sub">ทุกระดับการอนุมัติ</div></div></div>
+              <div class="dl-item" onclick="exportSummaryByDept();closeDlMenu()"><i class="ti ti-chart-bar"></i><div><div class="dl-item-label">สรุปตามฝ่าย</div><div class="dl-item-sub">ยอดรวมแยกตามฝ่าย</div></div></div>
+              <div class="dl-divider"></div>
+              <div class="dl-item all-sheet" onclick="exportAll();closeDlMenu()"><i class="ti ti-file-zip"></i><div><div class="dl-item-label">ทั้งหมด (Multi-Sheet)</div><div class="dl-item-sub">1 ไฟล์ ครบ 4 Sheet</div></div></div>
+            </div>
+          </div>
+        </div>
+        <div id="dl-success" style="display:none;align-items:center;gap:8px;padding:8px 12px;background:var(--green-light);border-radius:var(--radius);font-size:13px;color:var(--green);margin-bottom:12px;border:1px solid #C0DD97"><i class="ti ti-circle-check" style="font-size:16px"></i><span id="dl-msg"></span></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>ฝ่าย</th><th>รายการ</th><th>ประเภท</th><th>งบที่ขอ</th><th>งบหลังตัด</th><th>ลดลง</th><th>%ลด</th><th>สถานะ</th></tr></thead><tbody id="report-table"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Export -->
+    <div id="tab-export" class="section">
+      <div style="background:var(--bg2);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px">
+        <div style="font-size:14px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:6px"><i class="ti ti-file-spreadsheet" style="font-size:20px;color:var(--green)"></i>เลือกรายงานที่ต้องการ Export</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button onclick="exportPlan()" style="padding:12px 16px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;background:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:120px">
+            <i class="ti ti-clipboard-list" style="font-size:24px;color:var(--green)"></i><strong>แผนงบประมาณ</strong><span style="font-size:11px;color:var(--text2)">ทุกรายการพร้อมสถานะ</span>
+          </button>
+          <button onclick="exportCuts()" style="padding:12px 16px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;background:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:120px">
+            <i class="ti ti-cut" style="font-size:24px;color:var(--green)"></i><strong>ประวัติตัดงบ</strong><span style="font-size:11px;color:var(--text2)">รายละเอียดการตัด/ปรับ</span>
+          </button>
+          <button onclick="exportApprovals()" style="padding:12px 16px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;background:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:120px">
+            <i class="ti ti-check" style="font-size:24px;color:var(--green)"></i><strong>ประวัติอนุมัติ</strong><span style="font-size:11px;color:var(--text2)">ทุกระดับการอนุมัติ</span>
+          </button>
+          <button onclick="exportSummaryByDept()" style="padding:12px 16px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;background:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:120px">
+            <i class="ti ti-chart-bar" style="font-size:24px;color:var(--green)"></i><strong>สรุปตามฝ่าย</strong><span style="font-size:11px;color:var(--text2)">ยอดรวมแยกตามฝ่าย</span>
+          </button>
+          <button onclick="exportAll()" style="padding:12px 16px;font-size:13px;border:1px solid var(--blue-mid);border-radius:var(--radius);cursor:pointer;background:var(--blue-light);display:flex;flex-direction:column;align-items:center;gap:4px;min-width:120px">
+            <i class="ti ti-file-zip" style="font-size:24px;color:var(--blue)"></i><strong style="color:var(--blue)">ทั้งหมด (Multi-Sheet)</strong><span style="font-size:11px;color:var(--blue-mid)">1 ไฟล์ หลาย Sheet</span>
+          </button>
+        </div>
+      </div>
+      <div class="card card-full">
+        <div class="section-title"><i class="ti ti-eye"></i>ตัวอย่างข้อมูลที่จะ Export</div>
+        <div style="overflow-x:auto"><table><thead><tr><th>ฝ่าย/กลุ่ม</th><th>โครงการ/รายการ</th><th>ประเภท</th><th>งบที่ขอ</th><th>งบปัจจุบัน</th><th>ลดลง</th><th>%ลด</th><th>สถานะ</th></tr></thead><tbody id="export-preview"></tbody></table></div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /app -->
+
+<!-- Modal จัดการฝ่าย -->
+<div class="modal-overlay" id="dept-modal">
+  <div class="modal">
+    <div class="modal-title"><i class="ti ti-building"></i>จัดการฝ่าย/กลุ่มบริหาร</div>
+    <div class="form-row">
+      <div class="form-group" style="flex:2"><label>ชื่อฝ่าย/กลุ่ม</label><input id="new-dept" placeholder="เช่น ฝ่ายวิชาการ"></div>
+      <div class="form-group" style="display:flex;align-items:flex-end"><button class="btn btn-primary" id="btn-add-dept" onclick="addDept()" style="width:100%">เพิ่ม</button></div>
+    </div>
+    <div id="dept-list" style="margin-top:8px"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeDeptModal()">ปิด</button></div>
+  </div>
+</div>
+
+<!-- Modal อนุมัติ -->
+<div class="modal-overlay" id="approve-modal">
+  <div class="modal">
+    <div class="modal-title" id="approve-modal-title">อนุมัติรายการ</div>
+    <div id="approve-modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" id="btn-reject" onclick="doApprove('reject')"><i class="ti ti-x"></i>ไม่อนุมัติ</button>
+      <button class="btn btn-primary" id="btn-approve-ok" onclick="doApprove('approve')"><i class="ti ti-check"></i>อนุมัติ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><i class="ti ti-circle-check" id="toast-icon"></i><span id="toast-msg"></span></div>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loading"><div class="spinner"></div><div style="font-size:13px;color:var(--text2)">กำลังบันทึกข้อมูล...</div></div>
+
+<script>
+// ── State ──────────────────────────────────────────
+let API_URL = localStorage.getItem('budget_api_url') || '';
+let state = { plans:[], cuts:[], approvals:[], depts:[], totalBudget:0 };
+let pendingApprove = null;
+const approvalLevels = ['หัวหน้าฝ่าย','รองผู้อำนวยการ','ผู้อำนวยการ'];
+const approverNames  = ['ครูใหญ่ฝ่าย','รอง ผอ.','ผอ.'];
+
+// ── API ────────────────────────────────────────────
+async function apiGet(params='') {
+  const url = API_URL + (params ? '?'+params : '');
+  const res = await fetch(url);
+  return res.json();
+}
+
+async function apiPost(body) {
+  const res = await fetch(API_URL, {
+    method:'POST',
+    body: JSON.stringify(body)
+  });
+  return res.json();
+}
+
+// ── Init ───────────────────────────────────────────
+window.onload = function() {
+  if (API_URL) {
+    document.getElementById('api-url-input').value = API_URL;
+    document.getElementById('config-banner').style.display = 'none';
+    loadAll();
+  } else {
+    setSyncStatus('error', 'ยังไม่ได้เชื่อมต่อฐานข้อมูล');
+  }
+};
+
+function saveApiUrl() {
+  const url = document.getElementById('api-url-input').value.trim();
+  if (!url) { showToast('กรุณากรอก URL ก่อน', 'error'); return; }
+  API_URL = url;
+  localStorage.setItem('budget_api_url', url);
+  document.getElementById('config-banner').style.display = 'none';
+  loadAll();
+}
+
+// ── Load All ───────────────────────────────────────
+async function loadAll() {
+  if (!API_URL) return;
+  setSyncStatus('syncing', 'กำลังโหลดข้อมูล...');
+  try {
+    const res = await apiGet('action=getAll');
+    if (!res.ok) throw new Error(res.error || 'โหลดข้อมูลล้มเหลว');
+    const d = res.data;
+    state.plans     = d.plans     || [];
+    state.cuts      = d.cuts      || [];
+    state.approvals = d.approvals || [];
+    state.depts     = d.depts     || [];
+    state.totalBudget = Number(d.config?.totalBudget || 0);
+
+    renderAll();
+    setSyncStatus('ok', 'ซิงค์แล้ว ' + new Date().toLocaleTimeString('th-TH'));
+  } catch(e) {
+    setSyncStatus('error', 'เชื่อมต่อไม่ได้: ' + e.message);
+    showToast('โหลดข้อมูลล้มเหลว: ' + e.message, 'error');
+  }
+}
+
+function setSyncStatus(type, label) {
+  const dot = document.getElementById('sync-dot');
+  dot.className = 'sync-dot ' + type;
+  document.getElementById('sync-label').textContent = label;
+}
+
+// ── Render All ─────────────────────────────────────
+function renderAll() {
+  renderDeptSelects();
+  renderPlan();
+  renderCutTable();
+  renderCutSelect();
+  renderApprove();
+  updateStats();
+}
+
+// ── Toast ──────────────────────────────────────────
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  document.getElementById('toast-icon').className = type==='success' ? 'ti ti-circle-check' : type==='error' ? 'ti ti-alert-circle' : 'ti ti-info-circle';
+  t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast ' + type, 3000);
+}
+
+function setLoading(show, msg='กำลังบันทึกข้อมูล...') {
+  const el = document.getElementById('loading');
+  el.querySelector('div:last-child').textContent = msg;
+  el.classList.toggle('show', show);
+}
+
+// ── Tabs ───────────────────────────────────────────
+function showTab(tab, btn) {
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (tab==='report') renderReport();
+  if (tab==='export') renderExportPreview();
+}
+
+// ── Helpers ────────────────────────────────────────
+const fmt = n => Number(n).toLocaleString('th-TH');
+
+function statusBadge(s) {
+  if (s==='อนุมัติแล้ว') return `<span class="badge badge-green">${s}</span>`;
+  if (s==='ตัดงบแล้ว')  return `<span class="badge badge-red">${s}</span>`;
+  if (s==='รออนุมัติ'||s==='รออนุมัติการตัดงบ') return `<span class="badge badge-amber">${s}</span>`;
+  return `<span class="badge badge-blue">${s}</span>`;
+}
+
+// ── Stats ──────────────────────────────────────────
+function updateStats() {
+  const alloc = state.plans.reduce((s,p)=>s+Number(p.current||p.amount),0);
+  const cutAmt = state.cuts.reduce((s,c)=>s+Number(c.diff),0);
+  document.getElementById('s-total').textContent  = fmt(state.totalBudget);
+  document.getElementById('s-alloc').textContent  = fmt(alloc);
+  document.getElementById('s-cut').textContent    = fmt(cutAmt);
+  document.getElementById('s-remain').textContent = fmt(state.totalBudget - alloc);
+}
+
+// ── Dept Selects ───────────────────────────────────
+function renderDeptSelects() {
+  const opts = state.depts.map(d=>`<option>${d}</option>`).join('');
+  document.getElementById('p-dept').innerHTML = opts;
+}
+
+function renderCutSelect() {
+  const sel = document.getElementById('c-item');
+  const eligible = state.plans.filter(p=>p.status!=='ตัดงบแล้ว');
+  sel.innerHTML = eligible.length
+    ? eligible.map(p=>`<option value="${p.id}">${p.dept} — ${p.name}</option>`).join('')
+    : '<option value="">-- ไม่มีรายการ --</option>';
+  updateCutOriginal();
+}
+
+function updateCutOriginal() {
+  const sel = document.getElementById('c-item');
+  if (!sel.value) return;
+  const p = state.plans.find(x=>x.id===sel.value);
+  if (p) document.getElementById('c-original').value = p.current||p.amount;
+}
+
+// ── Plans ──────────────────────────────────────────
+async function addPlan() {
+  if (!API_URL) { showToast('กรุณาตั้งค่า API URL ก่อน','error'); return; }
+  const dept   = document.getElementById('p-dept').value;
+  const name   = document.getElementById('p-name').value.trim();
+  const type   = document.getElementById('p-type').value;
+  const amount = parseFloat(document.getElementById('p-amount').value)||0;
+  const tb     = parseFloat(document.getElementById('p-total').value)||0;
+  if (!name||!amount) { showToast('กรุณากรอกชื่อรายการและงบที่ขอ','error'); return; }
+
+  const btn = document.getElementById('btn-add-plan');
+  btn.disabled = true;
+  setLoading(true, 'กำลังบันทึกรายการ...');
+
+  try {
+    if (tb > 0) {
+      await apiPost({ action:'setTotalBudget', data:{ value: tb } });
+      state.totalBudget = tb;
+    }
+    const res = await apiPost({ action:'addPlan', data:{dept,name,type,amount} });
+    if (!res.ok) throw new Error(res.error);
+
+    document.getElementById('p-name').value = '';
+    document.getElementById('p-amount').value = '';
+    document.getElementById('p-total').value = '';
+    showToast('เพิ่มรายการสำเร็จ');
+    await loadAll();
+  } catch(e) {
+    showToast('เกิดข้อผิดพลาด: '+e.message,'error');
+  } finally {
+    btn.disabled = false;
+    setLoading(false);
+  }
+}
+
+function renderPlan() {
+  const tb = document.getElementById('plan-table');
+  document.getElementById('plan-count').textContent = state.plans.length ? state.plans.length + ' รายการ' : '';
+  if (!state.plans.length) { tb.innerHTML=`<tr><td colspan="8" class="empty-state">ยังไม่มีรายการ</td></tr>`; return; }
+  tb.innerHTML = state.plans.map(p=>`<tr>
+    <td>${p.dept}</td><td>${p.name}</td>
+    <td><span class="badge badge-gray">${p.type}</span></td>
+    <td style="text-align:right">${fmt(p.amount)}</td>
+    <td style="text-align:right">${fmt(p.current||p.amount)}</td>
+    <td>${statusBadge(p.status)}</td>
+    <td style="color:var(--text2);font-size:12px">${p.date||''}</td>
+    <td><button class="btn btn-sm btn-danger" onclick="deletePlan('${p.id}')"><i class="ti ti-trash"></i></button></td>
+  </tr>`).join('');
+}
+
+async function deletePlan(id) {
+  if (!confirm('ต้องการลบรายการนี้?')) return;
+  setLoading(true, 'กำลังลบรายการ...');
+  try {
+    await apiPost({ action:'deletePlan', data:{id} });
+    showToast('ลบรายการสำเร็จ');
+    await loadAll();
+  } catch(e) {
+    showToast('เกิดข้อผิดพลาด: '+e.message,'error');
+  } finally { setLoading(false); }
+}
+
+// ── Cuts ───────────────────────────────────────────
+async function doCut() {
+  if (!API_URL) { showToast('กรุณาตั้งค่า API URL ก่อน','error'); return; }
+  const sel    = document.getElementById('c-item');
+  const planId = sel.value;
+  const newAmt = parseFloat(document.getElementById('c-new').value)||0;
+  const reason = document.getElementById('c-reason').value.trim();
+  if (!planId) { showToast('กรุณาเลือกรายการ','error'); return; }
+  if (!reason) { showToast('กรุณาระบุเหตุผล','error'); return; }
+
+  const p = state.plans.find(x=>x.id===planId);
+  if (!p) return;
+  const orig = Number(p.current||p.amount);
+
+  const btn = document.getElementById('btn-cut');
+  btn.disabled = true;
+  setLoading(true, 'กำลังบันทึกการตัดงบ...');
+  try {
+    const res = await apiPost({ action:'addCut', data:{
+      planId, dept:p.dept, name:p.name,
+      orig, newAmt, diff: orig-newAmt, reason
+    }});
+    if (!res.ok) throw new Error(res.error);
+    document.getElementById('c-new').value='';
+    document.getElementById('c-reason').value='';
+    showToast('บันทึกการตัดงบสำเร็จ');
+    await loadAll();
+  } catch(e) {
+    showToast('เกิดข้อผิดพลาด: '+e.message,'error');
+  } finally { btn.disabled=false; setLoading(false); }
+}
+
+function renderCutTable() {
+  const tb = document.getElementById('cut-table');
+  if (!state.cuts.length) { tb.innerHTML=`<tr><td colspan="8" class="empty-state">ยังไม่มีประวัติ</td></tr>`; return; }
+  tb.innerHTML = state.cuts.map(c=>`<tr>
+    <td>${c.date}</td><td>${c.dept}</td><td>${c.name}</td>
+    <td style="text-align:right">${fmt(c.orig)}</td>
+    <td style="text-align:right">${fmt(c.newAmt)}</td>
+    <td style="text-align:right;color:var(--red)">-${fmt(c.diff)}</td>
+    <td>${c.reason}</td><td>${statusBadge(c.status)}</td>
+  </tr>`).join('');
+}
+
+// ── Approvals ──────────────────────────────────────
+function renderApprove() {
+  document.getElementById('approval-flow').innerHTML = approvalLevels.map((l,i)=>`
+    <div class="approval-step">
+      <div class="step-circle"><i class="ti ti-user" style="font-size:14px"></i></div>
+      <div><div style="font-size:13px;font-weight:600">${l}</div>
+      <div style="font-size:12px;color:var(--text2)">ระดับที่ ${i+1}</div></div>
+    </div>`).join('');
+
+  const pending = state.cuts.filter(c=>c.status==='รออนุมัติ');
+  const pl = document.getElementById('pending-list');
+  pl.innerHTML = pending.length ? pending.map(c=>`
+    <div style="border:1px solid var(--border);border-radius:var(--radius);padding:10px;margin-bottom:8px">
+      <div style="font-size:13px;font-weight:600">${c.name}</div>
+      <div style="font-size:12px;color:var(--text2);margin:2px 0">${c.dept}</div>
+      <div style="font-size:12px;color:var(--red);margin-bottom:8px">ตัดลด ${fmt(c.diff)} บาท</div>
+      <button class="btn btn-sm btn-primary" onclick="openApprove('${c.id}')">ดำเนินการอนุมัติ ↗</button>
+    </div>`).join('') : `<div class="empty-state">ไม่มีรายการรอดำเนินการ</div>`;
+
+  const atb = document.getElementById('approve-table');
+  atb.innerHTML = state.approvals.length ? state.approvals.map(a=>`<tr>
+    <td>${a.date}</td><td>${a.planName}</td><td>${a.level}</td><td>${a.approver}</td>
+    <td>${a.result==='อนุมัติ'?`<span class="badge badge-green">อนุมัติ</span>`:`<span class="badge badge-red">ไม่อนุมัติ</span>`}</td>
+    <td>${a.note||'-'}</td>
+  </tr>`).join('') : `<tr><td colspan="6" class="empty-state">ยังไม่มีประวัติ</td></tr>`;
+}
+
+function openApprove(cutId) {
+  pendingApprove = state.cuts.find(c=>c.id===cutId);
+  if (!pendingApprove) return;
+  document.getElementById('approve-modal-title').textContent = `อนุมัติ: ${pendingApprove.name}`;
+  document.getElementById('approve-modal-body').innerHTML = `
+    <div style="font-size:13px;margin-bottom:4px">ฝ่าย: <strong>${pendingApprove.dept}</strong></div>
+    <div style="font-size:13px;margin-bottom:4px">งบเดิม: <strong>${fmt(pendingApprove.orig)} บาท</strong></div>
+    <div style="font-size:13px;margin-bottom:4px">งบหลังตัด: <strong>${fmt(pendingApprove.newAmt)} บาท</strong></div>
+    <div style="font-size:13px;margin-bottom:12px;color:var(--red)">ลดลง: ${fmt(pendingApprove.diff)} บาท</div>
+    <div style="font-size:13px;margin-bottom:8px">เหตุผล: ${pendingApprove.reason}</div>
+    <div class="divider"></div>
+    <div class="form-group" style="margin-bottom:10px"><label>ระดับผู้อนุมัติ</label>
+      <select id="app-level">${approvalLevels.map((l,i)=>`<option value="${i}">${l}</option>`).join('')}</select></div>
+    <div class="form-group"><label>หมายเหตุ</label><input id="app-note" placeholder="(ถ้ามี)"></div>`;
+  document.getElementById('approve-modal').classList.add('open');
+}
+
+async function doApprove(result) {
+  if (!pendingApprove) return;
+  const level = parseInt(document.getElementById('app-level').value);
+  const note  = document.getElementById('app-note').value;
+  document.getElementById('approve-modal').classList.remove('open');
+
+  setLoading(true, 'กำลังบันทึกการอนุมัติ...');
+  try {
+    const res = await apiPost({ action:'addApproval', data:{
+      cutId: pendingApprove.id,
+      planName: pendingApprove.name,
+      level: approvalLevels[level],
+      approver: approverNames[level],
+      result: result==='approve' ? 'อนุมัติ' : 'ไม่อนุมัติ',
+      note
+    }});
+    if (!res.ok) throw new Error(res.error);
+    showToast(result==='approve' ? 'อนุมัติสำเร็จ' : 'บันทึกผลสำเร็จ');
+    await loadAll();
+  } catch(e) {
+    showToast('เกิดข้อผิดพลาด: '+e.message,'error');
+  } finally { setLoading(false); pendingApprove=null; }
+}
+
+// ── Report ─────────────────────────────────────────
+function renderReport() {
+  const total = state.plans.reduce((s,p)=>s+Number(p.amount),0);
+  const after = state.plans.reduce((s,p)=>s+Number(p.current||p.amount),0);
+  const cutT  = total-after;
+  const pct   = total ? Math.round(cutT/total*100) : 0;
+  document.getElementById('report-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-label">รายการทั้งหมด</div><div class="stat-value">${state.plans.length}</div></div>
+    <div class="stat-card"><div class="stat-label">งบที่ขอทั้งหมด</div><div class="stat-value">${fmt(total)}</div></div>
+    <div class="stat-card"><div class="stat-label">หลังตัดแล้ว</div><div class="stat-value success">${fmt(after)}</div></div>
+    <div class="stat-card"><div class="stat-label">ตัดไป (${pct}%)</div><div class="stat-value danger">${fmt(cutT)}</div></div>`;
+
+  const byDept={};
+  state.plans.forEach(p=>{if(!byDept[p.dept])byDept[p.dept]={req:0,after:0};byDept[p.dept].req+=Number(p.amount);byDept[p.dept].after+=Number(p.current||p.amount);});
+  const maxVal=Math.max(...Object.values(byDept).map(d=>d.req),1);
+  document.getElementById('dept-chart').innerHTML = Object.keys(byDept).length
+    ? Object.entries(byDept).map(([dept,d])=>{
+        const rp=Math.round(d.req/maxVal*100),ap=Math.round(d.after/maxVal*100),cp=d.req?Math.round((d.req-d.after)/d.req*100):0;
+        return`<div style="margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+            <span style="font-weight:600">${dept}</span>
+            <span style="color:var(--text2)">${fmt(d.after)} / ${fmt(d.req)} บาท${cp?` <span style="color:var(--red)">(-${cp}%)</span>`:''}</span>
+          </div>
+          <div style="position:relative;height:22px;background:var(--bg2);border-radius:4px;overflow:hidden">
+            <div style="position:absolute;top:0;left:0;height:100%;width:${rp}%;background:#B5D4F4;border-radius:4px"></div>
+            <div style="position:absolute;top:0;left:0;height:100%;width:${ap}%;background:var(--blue-mid);border-radius:4px"></div>
+          </div></div>`;}).join('')
+    : `<div class="empty-state">ยังไม่มีข้อมูล</div>`;
+
+  const rtb=document.getElementById('report-table');
+  rtb.innerHTML=state.plans.length?state.plans.map(p=>{
+    const diff=Number(p.amount)-Number(p.current||p.amount);
+    const pct=Number(p.amount)?Math.round(diff/Number(p.amount)*100):0;
+    return`<tr><td>${p.dept}</td><td>${p.name}</td><td><span class="badge badge-gray">${p.type}</span></td>
+      <td style="text-align:right">${fmt(p.amount)}</td><td style="text-align:right">${fmt(p.current||p.amount)}</td>
+      <td style="text-align:right;color:${diff?'var(--red)':'inherit'}">${diff?'-'+fmt(diff):'-'}</td>
+      <td style="text-align:right;color:${pct>0?'var(--red)':'inherit'}">${pct?pct+'%':'-'}</td>
+      <td>${statusBadge(p.status)}</td></tr>`;}).join('')
+    :`<tr><td colspan="8" class="empty-state">ยังไม่มีข้อมูล</td></tr>`;
+}
+
+function renderExportPreview() {
+  const tb=document.getElementById('export-preview');
+  tb.innerHTML=state.plans.length?state.plans.map(p=>{const diff=Number(p.amount)-Number(p.current||p.amount);const pct=Number(p.amount)?Math.round(diff/Number(p.amount)*100):0;
+    return`<tr><td>${p.dept}</td><td>${p.name}</td><td>${p.type}</td>
+      <td style="text-align:right">${fmt(p.amount)}</td><td style="text-align:right">${fmt(p.current||p.amount)}</td>
+      <td>${diff?'-'+fmt(diff):'-'}</td><td>${pct?pct+'%':'-'}</td><td>${p.status}</td></tr>`;}).join('')
+    :`<tr><td colspan="8" class="empty-state">ยังไม่มีข้อมูล</td></tr>`;
+}
+
+// ── Dept Modal ─────────────────────────────────────
+function openDeptModal(){document.getElementById('dept-modal').classList.add('open');renderDeptList();}
+function closeDeptModal(){document.getElementById('dept-modal').classList.remove('open');}
+
+async function addDept(){
+  const v=document.getElementById('new-dept').value.trim();
+  if(!v)return;
+  const btn=document.getElementById('btn-add-dept');btn.disabled=true;
+  try {
+    const res=await apiPost({action:'addDept',data:{name:v}});
+    if(!res.ok)throw new Error(res.error||res.data?.error);
+    document.getElementById('new-dept').value='';
+    showToast('เพิ่มฝ่ายสำเร็จ');
+    await loadAll();renderDeptList();
+  } catch(e){showToast('เกิดข้อผิดพลาด: '+e.message,'error');}
+  finally{btn.disabled=false;}
+}
+
+async function removeDept(name){
+  if(!confirm('ลบฝ่าย "'+name+'" ?'))return;
+  try{
+    await apiPost({action:'deleteDept',data:{name}});
+    showToast('ลบฝ่ายสำเร็จ');
+    await loadAll();renderDeptList();
+  }catch(e){showToast('เกิดข้อผิดพลาด: '+e.message,'error');}
+}
+
+function renderDeptList(){
+  document.getElementById('dept-list').innerHTML=state.depts.map(d=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:13px">${d}</span>
+      <button class="btn btn-sm btn-danger" onclick="removeDept('${d}')"><i class="ti ti-trash"></i></button>
+    </div>`).join('');
+}
+
+// ── Download Dropdown ──────────────────────────────
+function toggleDlMenu(){document.getElementById('dl-menu').classList.toggle('open');}
+function closeDlMenu(){document.getElementById('dl-menu').classList.remove('open');}
+document.addEventListener('click',function(e){const dd=document.getElementById('dl-dropdown');if(dd&&!dd.contains(e.target))closeDlMenu();});
+
+function showDlSuccess(msg){
+  const el=document.getElementById('dl-success');
+  document.getElementById('dl-msg').textContent=msg;
+  el.style.display='flex';setTimeout(()=>el.style.display='none',3000);
+}
+const todayISO=()=>new Date().toISOString().slice(0,10);
+
+function exportPlan(){
+  if(!state.plans.length){showToast('ยังไม่มีข้อมูล','error');return;}
+  const h=['ลำดับ','ฝ่าย/กลุ่ม','โครงการ/รายการ','ประเภท','งบที่ขอ','งบปัจจุบัน','ลดลง','%ลด','สถานะ'];
+  const d=state.plans.map((p,i)=>{const diff=Number(p.amount)-Number(p.current||p.amount);return[i+1,p.dept,p.name,p.type,Number(p.amount),Number(p.current||p.amount),diff,Number(p.amount)?Math.round(diff/Number(p.amount)*100):0,p.status];});
+  writeXlsx([{name:'แผนงบประมาณ',headers:h,data:d}],`แผนงบประมาณ_${todayISO()}.xlsx`);
+  showDlSuccess('ดาวน์โหลด แผนงบประมาณ สำเร็จ!');
+}
+function exportCuts(){
+  if(!state.cuts.length){showToast('ยังไม่มีข้อมูล','error');return;}
+  const h=['ลำดับ','วันที่','ฝ่าย','รายการ','งบเดิม','งบหลังตัด','ลดลง','เหตุผล','สถานะ'];
+  const d=state.cuts.map((c,i)=>[i+1,c.date,c.dept,c.name,Number(c.orig),Number(c.newAmt),Number(c.diff),c.reason,c.status]);
+  writeXlsx([{name:'ประวัติตัดงบ',headers:h,data:d}],`ประวัติตัดงบ_${todayISO()}.xlsx`);
+  showDlSuccess('ดาวน์โหลด ประวัติตัดงบ สำเร็จ!');
+}
+function exportApprovals(){
+  if(!state.approvals.length){showToast('ยังไม่มีข้อมูล','error');return;}
+  const h=['ลำดับ','วันที่','รายการ','ระดับ','ผู้อนุมัติ','ผล','หมายเหตุ'];
+  const d=state.approvals.map((a,i)=>[i+1,a.date,a.planName,a.level,a.approver,a.result,a.note||'']);
+  writeXlsx([{name:'ประวัติอนุมัติ',headers:h,data:d}],`ประวัติอนุมัติ_${todayISO()}.xlsx`);
+  showDlSuccess('ดาวน์โหลด ประวัติอนุมัติ สำเร็จ!');
+}
+function exportSummaryByDept(){
+  const byDept={};state.plans.forEach(p=>{if(!byDept[p.dept])byDept[p.dept]={items:0,req:0,after:0,cut:0};byDept[p.dept].items++;byDept[p.dept].req+=Number(p.amount);byDept[p.dept].after+=Number(p.current||p.amount);byDept[p.dept].cut+=Number(p.amount)-Number(p.current||p.amount);});
+  if(!Object.keys(byDept).length){showToast('ยังไม่มีข้อมูล','error');return;}
+  const h=['ฝ่าย/กลุ่ม','จำนวนรายการ','งบที่ขอรวม','งบหลังตัดรวม','ตัดลดรวม','%ที่ตัด'];
+  const d=Object.entries(byDept).map(([dept,v])=>[dept,v.items,v.req,v.after,v.cut,v.req?Math.round(v.cut/v.req*100):0]);
+  writeXlsx([{name:'สรุปตามฝ่าย',headers:h,data:d}],`สรุปงบตามฝ่าย_${todayISO()}.xlsx`);
+  showDlSuccess('ดาวน์โหลด สรุปตามฝ่าย สำเร็จ!');
+}
+function exportAll(){
+  const h1=['ลำดับ','ฝ่าย','รายการ','ประเภท','งบที่ขอ','งบปัจจุบัน','ลดลง','%ลด','สถานะ'];
+  const d1=state.plans.map((p,i)=>{const diff=Number(p.amount)-Number(p.current||p.amount);return[i+1,p.dept,p.name,p.type,Number(p.amount),Number(p.current||p.amount),diff,Number(p.amount)?Math.round(diff/Number(p.amount)*100):0,p.status];});
+  const h2=['ลำดับ','วันที่','ฝ่าย','รายการ','งบเดิม','งบหลังตัด','ลดลง','เหตุผล','สถานะ'];
+  const d2=state.cuts.map((c,i)=>[i+1,c.date,c.dept,c.name,Number(c.orig),Number(c.newAmt),Number(c.diff),c.reason,c.status]);
+  const h3=['ลำดับ','วันที่','รายการ','ระดับ','ผู้อนุมัติ','ผล','หมายเหตุ'];
+  const d3=state.approvals.map((a,i)=>[i+1,a.date,a.planName,a.level,a.approver,a.result,a.note||'']);
+  const byDept={};state.plans.forEach(p=>{if(!byDept[p.dept])byDept[p.dept]={items:0,req:0,after:0,cut:0};byDept[p.dept].items++;byDept[p.dept].req+=Number(p.amount);byDept[p.dept].after+=Number(p.current||p.amount);byDept[p.dept].cut+=Number(p.amount)-Number(p.current||p.amount);});
+  const h4=['ฝ่าย','จำนวนรายการ','งบที่ขอรวม','งบหลังตัดรวม','ตัดลดรวม','%ที่ตัด'];
+  const d4=Object.entries(byDept).map(([dept,v])=>[dept,v.items,v.req,v.after,v.cut,v.req?Math.round(v.cut/v.req*100):0]);
+  writeXlsx([{name:'แผนงบประมาณ',headers:h1,data:d1},{name:'ประวัติตัดงบ',headers:h2,data:d2},{name:'ประวัติอนุมัติ',headers:h3,data:d3},{name:'สรุปตามฝ่าย',headers:h4,data:d4}],`งบประมาณโรงเรียน_${todayISO()}.xlsx`);
+  showDlSuccess('ดาวน์โหลดทั้งหมด (4 Sheets) สำเร็จ!');
+}
+
+function writeXlsx(sheets, filename) {
+  const wb=XLSX.utils.book_new();
+  sheets.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet([s.headers,...s.data]);XLSX.utils.book_append_sheet(wb,ws,s.name);});
+  XLSX.writeFile(wb,filename);
+}
+
+// ── Auto-refresh every 60s ─────────────────────────
+setInterval(() => { if(API_URL) loadAll(); }, 60000);
+</script>
+</body>
+</html>
